@@ -1270,15 +1270,14 @@ svg[data-view="side"] .pp-zb{stroke-width:1.4}
       if (!adres || !R) return "";
       const fallback = "Niet automatisch berekend - handmatig bepalen (adres: " + adres + ")";
       try {
+        // Privacy: alleen postcode en plaats naar OpenStreetMap, nooit straat of huisnummer
         const qs = new URLSearchParams({ format: "json", limit: "1", countrycodes: "nl" });
-        const straatNr = [adresVeld("locStraat"), adresVeld("locNr")].filter(Boolean).join(" ");
-        if (straatNr) qs.set("street", straatNr);
         if (adresVeld("locPc")) qs.set("postalcode", adresVeld("locPc"));
         if (adresVeld("locPlaats")) qs.set("city", adresVeld("locPlaats"));
         const geoRes = await metTimeout(fetch("https://nominatim.openstreetmap.org/search?" + qs.toString()));
         let geo = await geoRes.json();
         if (!geo.length) {
-          const geoRes2 = await metTimeout(fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=nl&q=" + encodeURIComponent(adres)));
+          const geoRes2 = await metTimeout(fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=nl&q=" + encodeURIComponent([adresVeld("locPc"), adresVeld("locPlaats")].filter(Boolean).join(" "))));
           geo = await geoRes2.json();
         }
         if (!geo.length) return fallback;

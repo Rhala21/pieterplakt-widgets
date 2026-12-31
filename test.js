@@ -57,3 +57,24 @@ ga4Events.forEach((e2) => { if (src.indexOf('"' + e2 + '"') < 0) { console.log("
 if ((src.match(/function track\(/g) || []).length !== 1) { console.log("FOUT: track() niet precies 1x gedefinieerd"); process.exitCode = 1; }
 if (src.indexOf('event: "offerte_aanvraag"') >= 0) { console.log("FOUT: oud event offerte_aanvraag nog aanwezig (dubbeltelling)"); process.exitCode = 1; }
 console.log(process.exitCode ? "GA4-checks: FOUTEN" : "GA4-checks: OK");
+
+// 6. Privacy: straat en huisnummer gaan nooit naar OpenStreetMap of OSRM
+(async () => {
+  const velden = { locStraat: "Teststraat", locNr: "987", locPc: "8911 AA", locPlaats: "Leeuwarden" };
+  const urls = [];
+  const adresVeld = (id) => velden[id] || "";
+  const volledigAdres = () => "Teststraat 987, 8911 AA Leeuwarden";
+  const metTimeout = (p) => p;
+  const CONFIG = { reiskosten: { lat: 53.1922, lng: 5.9905, kmPrijs: 0.35, uurtarief: 75 } };
+  let leeg = true; // eerste zoekopdracht vindt niets, zodat ook de tweede wordt getest
+  const fetch = async (u) => {
+    urls.push(decodeURIComponent(u));
+    const j = u.includes("project-osrm") ? { routes: [{ distance: 20000, duration: 1200 }] } : leeg ? (leeg = false, []) : [{ lat: "53.2", lon: "5.79" }];
+    return { json: async () => j };
+  };
+  const bron = src.slice(src.indexOf("async function berekenReiskosten()"), src.indexOf("async function submit()"));
+  const uit = await eval("(" + bron.trim() + ")")();
+  const ok = urls.length === 3 && !urls.some((u) => /Teststraat|987/.test(u)) && urls[1].endsWith("q=8911 AA Leeuwarden") && uit.startsWith("40 km");
+  console.log((ok ? "OK   " : "FOUT ") + "alleen postcode en plaats naar OpenStreetMap: " + uit);
+  if (!ok) { console.log(urls); process.exitCode = 1; }
+})();
